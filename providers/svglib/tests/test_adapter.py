@@ -35,6 +35,17 @@ class SvglibTests(unittest.TestCase):
             self.assertTrue(f.read(5).startswith(b"%PDF-"))
         self.assertGreater(doc["props"]["bytes"], 100)
 
+    def test_sizes_percentage_svg_from_its_viewbox(self):
+        path = os.path.join(self.tmp, "in.svg")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write('<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 400 200">'
+                    '<rect width="400" height="200"/></svg>')
+        props = self.call({"method": "invoke", "params": {
+            "capability": "vector.convert.pdf@1", "settings": {},
+            "inputs": {"vector": {"path": path, "format": "svg"}}, "output_dir": self.tmp,
+        }})[0]["result"]["outputs"]["document"]["props"]
+        self.assertEqual((props["width"], props["height"]), (300, 150))
+
 
 if __name__ == "__main__":
     unittest.main()
