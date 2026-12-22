@@ -115,6 +115,25 @@ class StretchyStudioTests(unittest.TestCase):
         self.assertEqual(alpha["head"].getbbox(), (0, 0, 4, 8))
         self.assertEqual(alpha["torso"].getextrema(), (128, 128))
 
+    def test_group_named_like_its_tag_stays_one_part(self):
+        from PIL import Image
+        from psd_tools import PSDImage
+        from psd_tools.api.layers import Group, PixelLayer
+        psd = PSDImage.new("RGBA", (64, 64))
+        art = Image.new("RGBA", (8, 8), (255, 0, 0, 255))
+        for i, name in enumerate(("hips", "torso")):
+            psd.append(PixelLayer.frompil(art, psd, name, 40 - 10 * i, 8))
+        for i, name in enumerate(("neck", "face")):
+            group = Group.new(psd, name)
+            for piece in ("fill", "lines"):
+                group.append(PixelLayer.frompil(art, psd, f"{name} {piece}", 20 - 10 * i, 8))
+        path = os.path.join(self.tmp, "groups.psd")
+        psd.save(path)
+        rig = self.invoke(path)["result"]["outputs"]["rig"]
+        with zipfile.ZipFile(rig["path"]) as z:
+            doc = json.loads(z.read("rig.json"))
+        self.assertEqual(sorted(layer["name"] for layer in doc["layers"]), ["face", "hips", "neck", "torso"])
+
     def test_unnamed_layers_teach_the_fix(self):
         from PIL import Image
         from psd_tools import PSDImage
