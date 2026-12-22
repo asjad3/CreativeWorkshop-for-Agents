@@ -121,6 +121,9 @@ class FFmpegAdapterTests(unittest.TestCase):
         muted = self.invoke("video.audio.mute@1", "video", self.video)
         self.assertFalse(muted["result"]["outputs"]["video"]["props"]["has_audio"])
 
+        silent = self.invoke("video.audio.extract@1", "video", muted["result"]["outputs"]["video"]["path"])
+        self.assertIn("no audio track", silent["error"]["message"])
+
     def test_video_reframe_and_trim_and_rotate(self):
         reframed = self.invoke("video.transform.reframe@1", "video", self.video,
                                {"aspect": "9:16", "mode": "blur", "width": 180})
