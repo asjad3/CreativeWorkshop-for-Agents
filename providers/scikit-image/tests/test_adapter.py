@@ -115,6 +115,14 @@ class ScikitImageTests(unittest.TestCase):
         with Image.open(out["path"]) as image:
             self.assertEqual(image.getpixel((4, 4)), (200, 200, 200, 128))
 
+    def test_compare_handles_one_and_two_pixel_images(self):
+        path = os.path.join(self.tmp, "tiny.png")
+        for size in ((1, 1), (2, 2), (20, 2)):
+            with self.subTest(size=size):
+                Image.new("RGB", size, "red").save(path)
+                props = self.invoke("image.analyze.compare@1", path=path)["result"]["outputs"]["report"]["props"]
+                self.assertEqual((props["ssim"], props["identical"]), (1.0, True))
+
 
 if __name__ == "__main__":
     unittest.main()
