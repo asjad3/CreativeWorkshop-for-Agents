@@ -239,6 +239,17 @@ class Adapter(unittest.TestCase):
         self.assertEqual(response["error"]["data"]["code"], "provider.failed")
         self.assertFalse(os.path.exists(stale_path))
 
+    def test_font_that_is_not_loaded_does_not_pass(self):
+        """A file fontspector skips must not be reported as passing."""
+        self.require_binary()
+        skipped = os.path.join(self.tmp, "sample.woff2")
+        shutil.copy(FONT, skipped)
+
+        response, out_dir = self.invoke(skipped)
+
+        self.assertIn("was not checked", response["error"]["message"])
+        self.assertFalse(os.path.exists(os.path.join(out_dir, "report.json")))
+
     def test_corrupt_font_is_reported(self):
         """A corrupt font must yield a structured report with ERROR results."""
         self.require_binary()
