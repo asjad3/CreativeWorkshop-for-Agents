@@ -487,9 +487,9 @@ def video_audio_extract(inp, s, out_dir):
 
 
 def video_audio_mute(inp, s, out_dir):
-    fmt = "webm" if _probe(inp)["video_codec"] == "vp8" else "mp4"
+    fmt = {"vp8": "webm", "prores": "mov"}.get(_probe(inp)["video_codec"], "mp4")
     out = os.path.join(out_dir, f"video.{fmt}")
-    flags = ["-movflags", "+faststart"] if fmt == "mp4" else []
+    flags = ["-movflags", "+faststart"] if fmt != "webm" else []
     _run(["-i", inp, "-an", "-c:v", "copy"] + flags + [out])
     return {"video": _video_out(out, fmt)}
 
