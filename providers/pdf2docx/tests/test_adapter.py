@@ -37,6 +37,13 @@ class Pdf2DocxTests(unittest.TestCase):
         with zipfile.ZipFile(doc["path"]) as zf:
             self.assertIn("word/document.xml", zf.namelist())
 
+    def test_names_the_settings_when_no_page_is_selected(self):
+        response = self.call({"method": "invoke", "params": {
+            "capability": "document.convert.pdf-to-docx@1", "settings": {"start_page": 99},
+            "inputs": {"document": {"path": PDF, "format": "pdf"}}, "output_dir": self.tmp,
+        }})[0]
+        self.assertIn("start_page 99", response["error"]["message"])
+
 
 if __name__ == "__main__":
     unittest.main()
