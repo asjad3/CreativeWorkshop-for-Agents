@@ -87,7 +87,9 @@ def _parts(psd):
             if not layer.is_visible():
                 continue
             l, t, r, b = layer.bbox
-            if layer.is_group() and _tag_name(layer.name) == layer.name:
+            tag = _tag_name(layer.name)
+            # 'face' or 'tail' translates to itself, which still names a body part
+            if layer.is_group() and tag == layer.name and tag not in {*WORDS.values(), "back hair"}:
                 walk(layer)
                 continue
             if r <= l or b <= t:
