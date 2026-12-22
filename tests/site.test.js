@@ -52,6 +52,7 @@ test("common tasks find the intended utility", () => {
     "excel to pdf": "document.convert.office-to-pdf",
     "powerpoint to pdf": "document.convert.office-to-pdf",
     "pdf to word": "document.convert.pdf-to-docx",
+    "unlock pdf": "document.pdf.decrypt",
     "reszie": "image.geometry.resize",
   })) assert.equal(CWSearch.search(index, query)[0]?.item.id, id, query);
 });
