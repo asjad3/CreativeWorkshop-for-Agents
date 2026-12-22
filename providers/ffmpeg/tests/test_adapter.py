@@ -611,6 +611,15 @@ class FFmpegAdapterTests(unittest.TestCase):
         res = self.invoke("video.timeline.cut-out@1", "video", self.video, {"start": 5, "end": 6})
         self.assertIn("past the end", res["error"]["message"])
 
+    def test_mute_prores_stays_in_mov(self):
+        clip = os.path.join(self.tmp, "edit.mov")
+        subprocess.run([FFMPEG, "-v", "error", "-i", self.video, "-c:v", "prores_ks", "-c:a", "pcm_s16le", clip],
+                       check=True, capture_output=True)
+
+        video = self.invoke("video.audio.mute@1", "video", clip)["result"]["outputs"]["video"]
+        self.assertEqual(video["format"], "mov")
+        self.assertFalse(video["props"]["has_audio"])
+
 
 if __name__ == "__main__":
     unittest.main()
