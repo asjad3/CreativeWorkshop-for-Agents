@@ -6,7 +6,7 @@ import os
 import sys
 
 import openpyxl
-from markitdown import MarkItDown
+from markitdown import MarkItDown, StreamInfo
 
 _MD = None
 
@@ -67,8 +67,11 @@ def _load_tabular(path, sheet=""):
         finally:
             wb.close()
     if ext == "csv":
-        with open(path, encoding="utf-8-sig", newline="") as f:
-            return "Sheet1", list(csv.reader(f))
+        try:
+            with open(path, encoding="utf-8-sig", newline="") as f:
+                return "Sheet1", list(csv.reader(f))
+        except UnicodeDecodeError:
+            raise ValueError("could not read the CSV because it is not UTF-8: save it as UTF-8 and try again")
     return None, None
 
 
@@ -82,7 +85,12 @@ def _extract_markdown(src):
     if ext == "csv":
         _, rows = _load_tabular(src)
         return _rows_to_markdown(rows) + "\n"
-    res = _converter().convert(src)
+    info = None
+    if ext in ("html", "htm"):
+        with open(src, "rb") as f:
+            if f.read(2) == b"<\x00":  # UTF-16 without a byte order mark is otherwise read byte by byte
+                info = StreamInfo(charset="utf-16-le")
+    res = _converter().convert(src, stream_info=info)
     return (res.text_content or "").strip() + "\n"
 
 
