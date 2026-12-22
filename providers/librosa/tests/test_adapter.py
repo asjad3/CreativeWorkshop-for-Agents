@@ -49,6 +49,16 @@ class LibrosaTests(unittest.TestCase):
         self.assertGreater(pitch["props"]["voiced_frames"], 0)
         self.assertGreater(pitch["props"]["median_hz"], 400)
 
+    def test_silence_reports_no_tempo(self):
+        path = os.path.join(self.tmp, "silence.wav")
+        with wave.open(path, "wb") as dst:
+            dst.setparams((1, 2, 22050, 0, "NONE", ""))
+            dst.writeframes(bytes(2 * 22050 * 5))
+        tempo = self.invoke("audio.analyze.tempo@1", path=path)["result"]["outputs"]["tempo"]
+        self.assertEqual(tempo["props"]["bpm"], 0.0)
+        beats = self.invoke("audio.analyze.beats@1", path=path)["result"]["outputs"]["beats"]
+        self.assertEqual((beats["props"]["tempo_bpm"], beats["props"]["beat_count"]), (0.0, 0))
+
     def test_pitch_includes_all_frames(self):
         path = os.path.join(self.tmp, "long.wav")
         with wave.open(WAV) as src, wave.open(path, "wb") as dst:
