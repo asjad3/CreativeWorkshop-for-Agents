@@ -522,18 +522,21 @@ def convert_profile(image, s):
 
 # ---------------------------------------------------------------- composite & typeset
 
+def _round_corners(image, radius):
+    rgba = image.convert("RGBA")
+    mask = Image.new("L", rgba.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([(0, 0), (rgba.width - 1, rgba.height - 1)], radius=radius, fill=255)
+    rgba.putalpha(ImageChops.darker(rgba.getchannel("A"), mask))
+    return rgba
+
+
 def border(image, s):
     bw = int(s.get("width", 16))
     radius = int(s.get("radius", 0))
     rgba_color = _parse_color(s.get("color", "#ffffff"))
     src = image
     if radius > 0:
-        rgba = src.convert("RGBA")
-        mask = Image.new("L", rgba.size, 0)
-        ImageDraw.Draw(mask).rounded_rectangle([(0, 0), (rgba.width - 1, rgba.height - 1)], radius=radius, fill=255)
-        alpha = ImageChops.darker(rgba.getchannel("A"), mask)
-        rgba.putalpha(alpha)
-        src = rgba
+        src = _round_corners(src, radius)
     if bw <= 0:
         return src
     use_alpha = rgba_color[3] < 255 or _has_alpha(src)
@@ -543,7 +546,7 @@ def border(image, s):
         canvas.alpha_composite(src.convert("RGBA"), (bw, bw))
     else:
         canvas.paste(src.convert("RGB"), (bw, bw))
-    return canvas
+    return _round_corners(canvas, radius) if radius > 0 else canvas
 
 
 def composite_text(image, s):
