@@ -45,6 +45,20 @@ class TypstTests(unittest.TestCase):
         with open(pdf2["path"], "rb") as f:
             self.assertTrue(f.read(5).startswith(b"%PDF-"))
 
+    def test_byte_order_mark_is_ignored(self):
+        for path, capability, port in ((self.txt, "typeset", "text"), (self.data, "from-template", "data")):
+            with open(path, encoding="utf-8") as f:
+                body = f.read()
+            with open(path, "w", encoding="utf-8-sig") as f:
+                f.write(body)
+            res = self.call({"method": "invoke", "params": {
+                "capability": f"document.generate.{capability}@1", "settings": {},
+                "inputs": {port: {"path": path}}, "output_dir": self.tmp,
+            }})[0]
+            self.assertIn("result", res, res)
+        with open(os.path.join(self.tmp, "source.typ"), encoding="utf-8") as f:
+            self.assertNotIn("\ufeff", f.read())
+
 
 if __name__ == "__main__":
     unittest.main()
