@@ -11,7 +11,7 @@ PROVIDER = "typst"
 def typeset(inp, s, out_dir):
     margin = float(s.get("margin_mm", 20))
     paper = s.get("paper", "a4")
-    with open(inp, encoding="utf-8") as f:
+    with open(inp, encoding="utf-8-sig") as f:
         body = f.read()
     preamble = f'#set page(paper: "{paper}", margin: {margin}mm)\n#set text(size: 11pt)\n\n'
     src_path = os.path.join(out_dir, "source.typ")
@@ -28,7 +28,7 @@ def typeset(inp, s, out_dir):
 def from_template(inp, s, out_dir):
     layout = s.get("layout", "report")
     fallback_title = str(s.get("title", "Document"))
-    with open(inp, encoding="utf-8") as f:
+    with open(inp, encoding="utf-8-sig") as f:
         data = json.load(f)
     if not isinstance(data, dict):
         data = {"items": data}
