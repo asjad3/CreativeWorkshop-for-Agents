@@ -56,6 +56,17 @@ class TestRembgAdapter(unittest.TestCase):
             self.assertGreater(crop.width, 0)
             self.assertAlmostEqual(crop.width / crop.height, 1.0, delta=0.05)
 
+    def test_input_transparency_is_kept(self):
+        path = os.path.join(self.tmp.name, "logo.png")
+        with Image.open(self.img) as im:
+            rgba = im.convert("RGBA")
+        rgba.paste((20, 40, 140, 0), (65, 65, 95, 95))  # hole inside the subject
+        rgba.save(path)
+        res = adapter.invoke({"capability": "image.background.remove@1", "inputs": {"image": {"path": path, "format": "png"}},
+                              "output_dir": self.tmp.name})
+        with Image.open(res["outputs"]["image"]["path"]) as out:
+            self.assertEqual(out.getpixel((80, 80))[3], 0)
+
     def test_exif_rotation_is_applied(self):
         path = os.path.join(self.tmp.name, "phone.jpg")
         exif = Image.Exif()
