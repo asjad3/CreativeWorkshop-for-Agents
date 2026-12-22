@@ -43,6 +43,11 @@ def _clear_value(doc, xref):
         xref = int(value.split()[0]) if kind == "xref" else 0
 
 
+def _require_unlocked(doc):
+    if doc.needs_pass:
+        raise ValueError("this PDF is password-protected; run document.pdf.decrypt on it first")
+
+
 def pdf_redact(inp, s, out_dir):
     terms = [t.strip() for t in str(s.get("terms") or "").split(",") if t.strip()]
     box_str = str(s.get("box") or "").strip()
@@ -62,6 +67,7 @@ def pdf_redact(inp, s, out_dir):
     out = os.path.join(out_dir, "redacted.pdf")
     redactions = 0
     with fitz.open(inp) as doc:
+        _require_unlocked(doc)
         page_count = len(doc)
         if rect is not None and not 0 <= page_num <= page_count:
             raise ValueError(f"box page {page_num} out of bounds for {page_count}-page PDF")
@@ -115,6 +121,7 @@ def pdf_compress(inp, s, out_dir):
     out = os.path.join(out_dir, "compressed.pdf")
     bytes_in = os.path.getsize(inp)
     with fitz.open(inp) as doc:
+        _require_unlocked(doc)
         page_count = len(doc)
         if hasattr(doc, "rewrite_images"):
             try:
@@ -132,6 +139,7 @@ def vector_to_svg(inp, s, out_dir):
     text_as_path = bool(s.get("text_as_path", True))
     out = os.path.join(out_dir, "page.svg")
     with fitz.open(inp) as doc:
+        _require_unlocked(doc)
         if page_num > len(doc):
             raise ValueError(f"PDF has only {len(doc)} page(s); requested page {page_num}")
         svg = doc[page_num - 1].get_svg_image(text_as_path=text_as_path)
