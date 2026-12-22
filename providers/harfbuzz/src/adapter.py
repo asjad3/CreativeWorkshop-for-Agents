@@ -17,6 +17,8 @@ PROVIDER = "harfbuzz"
 def _layout(inp, text, direction):
     with open(inp, "rb") as f:
         data = f.read()
+    if data[:4] in (b"wOFF", b"wOF2"):
+        raise ValueError("WOFF and WOFF2 fonts cannot be read here, convert to TTF or OTF with font.convert.desktop")
     blob = hb.Blob(data)
     face = hb.Face(blob)
     if not face.glyph_count:
