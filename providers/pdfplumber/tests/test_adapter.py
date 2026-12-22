@@ -51,6 +51,21 @@ class PdfplumberTests(unittest.TestCase):
         with open(res_csv["path"], encoding="utf-8") as f:
             self.assertIn("Blur", f.read())
 
+    def test_accepts_open_ended_page_ranges(self):
+        for pages in ("1-", "-1"):
+            response = self.call({"method": "invoke", "params": {
+                "capability": "document.extract.tables@1", "settings": {"pages": pages},
+                "inputs": {"document": {"path": TABLE_PDF}}, "output_dir": tempfile.mkdtemp(dir=self.tmp),
+            }})[0]
+            self.assertGreaterEqual(response["result"]["outputs"]["tables"]["props"]["table_count"], 1, pages)
+
+    def test_rejects_range_with_no_numbers(self):
+        response = self.call({"method": "invoke", "params": {
+            "capability": "document.extract.tables@1", "settings": {"pages": "-"},
+            "inputs": {"document": {"path": TABLE_PDF}}, "output_dir": self.tmp,
+        }})[0]
+        self.assertIn("page range '-'", response["error"]["message"])
+
 
 if __name__ == "__main__":
     unittest.main()
