@@ -82,6 +82,18 @@ class FontToolsTests(unittest.TestCase):
         self.assertEqual(len(report["codepoints_hex"]), report["codepoint_count"])
         self.assertEqual(report["sample_checked"], "ABC")
 
+    def test_rename_leaves_no_old_names(self):
+        path = os.path.join(self.tmp, "localized.ttf")
+        with TTFont(FONT) as font:
+            font["name"].setName("Old Name", 1, 1, 0, 0)
+            font["name"].setName("Old Name", 4, 3, 1, 0x411)
+            font["name"].setName("Old Name", 21, 3, 1, 0x409)
+            font.save(path)
+        renamed = self.invoke("font.edit.rename@1", path, {"family": "New", "style": "Bold"})["result"]["outputs"]["font"]
+        with TTFont(renamed["path"]) as font:
+            names = {r.toUnicode() for r in font["name"].names if r.nameID in (1, 4, 21)}
+        self.assertEqual(names, {"New", "New Bold"})
+
     def test_metadata_coverage_rename_subset_and_svg(self):
         meta = self.invoke("font.inspect.metadata@1")["result"]["outputs"]["metadata"]
         self.assertGreater(meta["props"]["glyph_count"], 3)
