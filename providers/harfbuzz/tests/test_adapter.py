@@ -56,6 +56,16 @@ class HarfBuzzTests(unittest.TestCase):
         self.assertEqual(props["glyph_count"], 0)
         self.assertIn("no readable glyphs", invalid["error"]["message"])
 
+    def test_web_font_error_says_to_convert(self):
+        path = os.path.join(self.tmp, "web.woff2")
+        with open(path, "wb") as f:
+            f.write(b"wOF2" + bytes(44))
+        response = self.call({"method": "invoke", "params": {
+            "capability": "font.shape.measure@1", "settings": {},
+            "inputs": {"font": {"path": path}}, "output_dir": self.tmp,
+        }})[0]
+        self.assertIn("font.convert.desktop", response["error"]["message"])
+
     def render_request(self, font=FONT, **settings):
         return {"method": "invoke", "params": {
             "capability": "font.render.text@1", "settings": settings,
