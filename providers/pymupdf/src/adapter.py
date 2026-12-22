@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import sys
+from urllib.parse import unquote
 
 import fitz
 
@@ -82,6 +83,10 @@ def pdf_redact(inp, s, out_dir):
             # Notes and form values are stored outside the page text, so redaction marks leave them in place.
             redactions += _drop(page.first_annot, page.delete_annot, lambda a: (
                 mentions(*a.info.values()) or (boxed and rect.intersects(a.rect))))
+            for link in page.get_links():
+                if mentions(unquote(link.get("uri", ""))) or (boxed and rect.intersects(link["from"])):
+                    page.delete_link(link)
+                    redactions += 1
             doomed = {w.xref for w in page.widgets()
                       if mentions(w.field_value) or (boxed and rect.intersects(w.rect))}
             for xref in doomed:
