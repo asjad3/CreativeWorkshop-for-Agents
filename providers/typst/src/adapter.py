@@ -45,7 +45,8 @@ def from_template(inp, s, out_dir):
     for k, v in data.items():
         if k in ("title", "subtitle"):
             continue
-        val_str = json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else str(v)
+        # JSON spelling for true, false and lists; null is an empty cell, not the word "None"
+        val_str = v if isinstance(v, str) else "" if v is None else json.dumps(v, ensure_ascii=False)
         rows.append(f"  [*{text(k)}*], [{text(val_str)}],")
     table_body = "\n".join(rows) or "  [*Status*], [Ready],"
 
