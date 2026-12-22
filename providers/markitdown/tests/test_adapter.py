@@ -78,6 +78,13 @@ class TestMarkitdownAdapter(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "column"):
             self.convert(path, "json")
 
+    def test_header_only_table_exports_no_json_rows(self):
+        path = os.path.join(self.tmp.name, "header.csv")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("a,b\n")
+        with open(self.convert(path, "json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["rows"], [])
+
     def test_xlsx_rejects_oversized_cells_without_truncating_literals(self):
         path = os.path.join(self.tmp.name, "long.csv")
         literal = "=" + "x" * 32766
