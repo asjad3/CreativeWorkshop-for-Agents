@@ -61,6 +61,18 @@ class CaesiumTests(unittest.TestCase):
         self.assertEqual(gif["format"], "gif")
         self.assertTrue(os.path.isfile(gif["path"]))
 
+    def test_unreadable_input_is_named(self):
+        for name, data, expected in (("empty.png", b"", "input file is empty"),
+                                     ("photo.bmp", b"BM" + bytes(56), "input file is not a JPEG")):
+            src = os.path.join(self.tmp, name)
+            with open(src, "wb") as f:
+                f.write(data)
+            error = self.call({"method": "invoke", "params": {
+                "capability": "image.compress.lossy@1", "inputs": {"image": {"path": src}},
+                "output_dir": tempfile.mkdtemp(dir=self.tmp),
+            }})[0]["error"]
+            self.assertIn(expected, error["message"])
+
     def test_stripped_output_keeps_exif_orientation(self):
         # 1x1 JPEG tagged "rotate 90" (EXIF orientation 6), the way phones save portraits.
         src = os.path.join(self.tmp, "portrait.jpg")
