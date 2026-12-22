@@ -80,6 +80,20 @@ class TestRembgAdapter(unittest.TestCase):
                 with Image.open(res["outputs"][key]["path"]) as out:
                     self.assertGreater(out.height, out.width)
 
+    def test_cmyk_and_16_bit_inputs(self):
+        cmyk, gray = os.path.join(self.tmp.name, "print.jpg"), os.path.join(self.tmp.name, "gray16.png")
+        Image.new("CMYK", (64, 64), (0, 200, 200, 0)).save(cmyk)
+        Image.new("I;16", (64, 64), 20000).save(gray)
+        for cap, path in (("image.geometry.crop-to-subject@1", cmyk), ("image.background.remove@1", gray)):
+            with self.subTest(cap=cap):
+                res = adapter.invoke({"capability": cap, "inputs": {"image": {"path": path}},
+                                      "output_dir": self.tmp.name})
+                with Image.open(res["outputs"]["image"]["path"]) as out:
+                    if path == gray:
+                        self.assertEqual(out.getpixel((32, 32))[:3], (78, 78, 78))
+                    else:
+                        self.assertEqual(out.mode, "RGB")
+
 
 if __name__ == "__main__":
     unittest.main()
