@@ -33,12 +33,27 @@ def _png_size(path):
     return None
 
 
+def _input_problem(path):
+    """Why caesiumclt skipped this file, when the file's first bytes show it."""
+    with open(path, "rb") as f:
+        head = f.read(12)
+    if not head:
+        return "is empty (0 bytes)"
+    if not (head.startswith((b"\xff\xd8\xff", b"\x89PNG", b"GIF8", b"II*\0", b"MM\0*"))
+            or (head[:4] == b"RIFF" and head[8:] == b"WEBP")):
+        return "is not a JPEG, PNG, WebP, GIF or TIFF image"
+    return None
+
+
 def _run_compress(inp, args, out_dir):
     stage = os.path.join(out_dir, "_stage")
     os.makedirs(stage, exist_ok=True)
     proc = subprocess.run([_bin()] + args + ["-o", stage, inp],
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
+        problem = _input_problem(inp)
+        if problem:
+            raise RuntimeError(f"input file {problem}")
         msg = (proc.stderr or proc.stdout).strip()
         raise RuntimeError(f"caesiumclt failed (exit {proc.returncode}): {msg[-400:]}")
     files = [os.path.join(stage, f) for f in sorted(os.listdir(stage)) if os.path.isfile(os.path.join(stage, f))]
