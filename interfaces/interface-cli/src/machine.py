@@ -1,5 +1,6 @@
 """interface@1: the `cw` command line. Five verbs: search · describe · plan · run · inspect."""
 import difflib
+import errno
 import glob
 import json
 import os
@@ -52,11 +53,13 @@ class CLI:
             code = handler(*_parse(args, self.registry)) or 0
             sys.stdout.flush()
             return code
-        except BrokenPipeError:
-            # the reader (head, less) left early: send what is still buffered nowhere, so exit stays quiet
-            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-            return 1
         except Exception as exc:
+            # Windows reports a reader that left early as EINVAL rather than a broken pipe
+            if isinstance(exc, BrokenPipeError) or (os.name == "nt" and isinstance(exc, OSError)
+                                                    and exc.errno == errno.EINVAL and exc.filename is None):
+                # send what is still buffered nowhere, so exit stays quiet
+                os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+                return 1
             if hasattr(exc, "error"):
                 return self._fail(exc.error)
             raise
