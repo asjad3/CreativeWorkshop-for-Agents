@@ -106,6 +106,7 @@ for name, folder in machines.items():
 
 # 3. capability contracts: exactly one primary input and output
 capabilities = {}
+media = load(os.path.join(ROOT, "spec", "media-types", "types.yaml"))["types"]
 for path in glob.glob(os.path.join(ROOT, "spec", "capabilities", "**", "*.yaml"), recursive=True):
     c = load(path)
     capabilities[c["capability"]] = c
@@ -115,6 +116,9 @@ for path in glob.glob(os.path.join(ROOT, "spec", "capabilities", "**", "*.yaml")
     for side in ("inputs", "outputs"):
         if sum(bool(p.get("primary")) for p in c[side].values()) != 1:
             problems.append(f"{c['capability']}: needs exactly one primary {side[:-1]}")
+        for name, port in c[side].items():
+            if port.get("type") not in media:
+                problems.append(f"{c['capability']}: {side[:-1]} {name} has unknown type {port.get('type')!r}")
     for name, rule in (c.get("settings") or {}).items():
         if "default" not in rule:
             continue
