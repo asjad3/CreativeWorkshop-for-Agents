@@ -88,6 +88,9 @@ def render_pages(inp, s, out_dir):
 
     ext = "jpg" if fmt == "jpeg" else fmt
     out = os.path.join(out_dir, f"page.{ext}")
+    if fmt == "jpeg" and max(final.size) > 65500:
+        raise ValueError(f"{final.width}x{final.height} is over JPEG's 65500 pixel limit; "
+                         "use format png, a lower dpi or a single page")
     final.save(out, fmt.upper())
     return {"image": {"path": out, "format": fmt,
                       "props": {"width": final.width, "height": final.height, "dpi": dpi,
