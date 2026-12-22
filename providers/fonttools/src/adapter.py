@@ -96,6 +96,9 @@ def edit_rename(inp, s, out_dir):
     with TTFont(inp) as font:
         fmt = font.flavor or ("otf" if ("CFF " in font or "CFF2" in font) else "ttf")
         name_table = font["name"]
+        # Drop other platforms and languages too, or some systems keep showing the old name.
+        for nid in (1, 2, 4, 6, 16, 17, 18, 21, 22):
+            name_table.removeNames(nameID=nid)
         for nid, val in ((1, family), (2, style), (4, full), (6, ps), (16, family), (17, style)):
             name_table.setName(val, nid, 3, 1, 0x409)
         out = os.path.join(out_dir, f"renamed.{fmt}")
