@@ -9,7 +9,7 @@ PROVIDER = "segno"
 
 
 def generate_qr(inp, s, out_dir):
-    with open(inp, encoding="utf-8") as f:
+    with open(inp, encoding="utf-8-sig") as f:
         payload = f.read().strip()
     if not payload:
         raise ValueError("QR code text input is empty")

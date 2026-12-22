@@ -11,7 +11,7 @@ PROVIDER = "python-barcode"
 
 
 def generate_barcode(inp, s, out_dir):
-    with open(inp, encoding="utf-8") as f:
+    with open(inp, encoding="utf-8-sig") as f:
         lines = f.read().strip().splitlines()
     code_text = lines[0].strip() if lines else ""
     if not code_text:
