@@ -80,6 +80,16 @@ class Pypdfium2Tests(unittest.TestCase):
         self.assertGreater(img["props"]["width"], 100)
         self.assertGreater(img["props"]["height"], 100)
 
+    def test_stacked_jpeg_over_the_size_limit_says_what_to_do(self):
+        source = os.path.join(self.tmp, "long.pdf")
+        pages = [Image.new("RGB", (10, 1000)) for _ in range(66)]
+        pages[0].save(source, save_all=True, append_images=pages[1:], resolution=72)
+        res = self.call({"method": "invoke", "params": {
+            "capability": "document.render.pages@1", "settings": {"page": 0, "dpi": 72, "format": "jpeg"},
+            "inputs": {"document": {"path": source}}, "output_dir": self.tmp,
+        }})[0]
+        self.assertIn("use format png", res["error"]["message"])
+
 
 if __name__ == "__main__":
     unittest.main()
