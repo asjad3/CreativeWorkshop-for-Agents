@@ -117,6 +117,16 @@ class PyMuPdfTests(unittest.TestCase):
         with fitz.open(res["result"]["outputs"]["document"]["path"]) as doc:
             self.assertEqual([link["uri"] for link in doc[0].get_links()], ["https://example.com"])
 
+    def test_password_protected_pdf_says_to_decrypt_first(self):
+        src = os.path.join(self.tmp, "locked.pdf")
+        with fitz.open(PDF) as doc:
+            doc.save(src, encryption=fitz.PDF_ENCRYPT_AES_256, user_pw="x", owner_pw="y")
+        replies = self.call(*({"method": "invoke", "params": {
+            "capability": cap, "settings": {}, "inputs": {"document": {"path": src}}, "output_dir": self.tmp,
+        }} for cap in ("document.pdf.redact@1", "document.pdf.compress@1", "vector.convert.to-svg@1")))
+        for reply in replies:
+            self.assertIn("document.pdf.decrypt", reply["error"]["message"])
+
 
 if __name__ == "__main__":
     unittest.main()
