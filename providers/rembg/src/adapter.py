@@ -33,8 +33,22 @@ def _session():
     return _SESSION
 
 
+def _to_8bit(image):
+    """Scale 16-bit grays to 8-bit; Pillow's own convert() clips them to white."""
+    if not image.mode.startswith("I;16"):
+        return image
+    samples = image.convert("I")
+    transparent = samples.info.pop("transparency", None)
+    image = samples.point(lambda value: (value + 128) / 257).convert("L")
+    if transparent is not None:
+        alpha = [255] * 65536
+        alpha[transparent] = 0
+        image.putalpha(samples.point(alpha, "L"))
+    return image
+
+
 def _predict_mask(img):
-    rgb = img.convert("RGB")
+    rgb = _to_8bit(img).convert("RGB")
     resized = rgb.resize((320, 320), Image.Resampling.LANCZOS)
     arr = np.asarray(resized, dtype=np.float32)
     peak = float(arr.max())
@@ -83,6 +97,9 @@ def invoke(params):
     with Image.open(src) as im:
         im.load()
         im = ImageOps.exif_transpose(im)
+        if im.mode == "CMYK":  # PNG cannot hold CMYK, nor should RGB keep its profile
+            im = im.convert("RGB")
+            im.info.pop("icc_profile", None)
         mask = _predict_mask(im)
 
         if cap == "image.background.remove@1":
@@ -94,7 +111,7 @@ def invoke(params):
                 mask = mask.point(lambda v: 255 if v >= cutoff else 0)
             if feather > 0.0:
                 mask = mask.filter(ImageFilter.GaussianBlur(radius=feather))
-            rgba = im.convert("RGBA")
+            rgba = _to_8bit(im).convert("RGBA")
             # Keep whatever was already transparent in the input
             rgba.putalpha(ImageChops.darker(rgba.getchannel("A"), mask))
             if bgcolor:
