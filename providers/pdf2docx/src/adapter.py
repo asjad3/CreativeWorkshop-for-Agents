@@ -20,7 +20,12 @@ def convert_pdf_to_docx(inp, s, out_dir):
     with contextlib.redirect_stdout(buf):
         cv = Converter(inp)
         try:
-            cv.convert(out, start=start_page, end=end_page if end_page > 0 else None)
+            end = end_page if end_page > 0 else None
+            pages = len(cv.fitz_doc)
+            if not range(pages)[start_page:end]:
+                raise ValueError(f"start_page {start_page} and end_page {end_page} select nothing from a "
+                                 f"{pages}-page PDF: start_page counts from 0 and end_page is not included")
+            cv.convert(out, start=start_page, end=end)
         finally:
             cv.close()
     return {"document": {"path": out, "format": "docx",
