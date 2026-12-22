@@ -1,5 +1,7 @@
 import importlib.util
 import os
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -33,6 +35,15 @@ class CliOutputPathTest(unittest.TestCase):
             expected, other = (work, real_sub.parent) if os.name == "nt" else (real_sub.parent, work)
             self.assertEqual((expected / "new" / "out.png").read_bytes(), b"png")
             self.assertFalse((other / "new").exists())
+
+    def test_a_reader_that_leaves_early_gets_no_traceback(self):
+        proc = subprocess.Popen([sys.executable, str(ROOT / "assembly/compose.py"), "search"],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        proc.stdout.close()
+        errors = proc.stderr.read()
+        proc.stderr.close()
+        proc.wait()
+        self.assertEqual(errors, b"")
 
 
 if __name__ == "__main__":
