@@ -607,6 +607,10 @@ class FFmpegAdapterTests(unittest.TestCase):
             props = res["result"]["outputs"]["video"]["props"]
             self.assertEqual((props["width"], props["height"]), (160, 120), cap)
 
+    def test_cut_out_past_the_end_is_an_error(self):
+        res = self.invoke("video.timeline.cut-out@1", "video", self.video, {"start": 5, "end": 6})
+        self.assertIn("past the end", res["error"]["message"])
+
 
 if __name__ == "__main__":
     unittest.main()
