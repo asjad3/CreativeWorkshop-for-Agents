@@ -102,6 +102,21 @@ class PyMuPdfTests(unittest.TestCase):
             self.assertEqual(doc[0].get_pixmap().pixel(10, 10), (255, 255, 255))
         self.assertIn("hex colour", named["error"]["message"])
 
+    def test_redact_removes_links_that_carry_the_term(self):
+        src = os.path.join(self.tmp, "linked.pdf")
+        with fitz.open() as doc:
+            page = doc.new_page()
+            page.insert_text((72, 72), "Email us")
+            for top, uri in ((60, "mailto:john%40acme.com"), (200, "https://example.com")):
+                page.insert_link({"kind": fitz.LINK_URI, "from": fitz.Rect(60, top, 130, top + 20), "uri": uri})
+            doc.save(src)
+        res = self.call({"method": "invoke", "params": {
+            "capability": "document.pdf.redact@1", "settings": {"terms": "john@acme.com"},
+            "inputs": {"document": {"path": src}}, "output_dir": self.tmp,
+        }})[0]
+        with fitz.open(res["result"]["outputs"]["document"]["path"]) as doc:
+            self.assertEqual([link["uri"] for link in doc[0].get_links()], ["https://example.com"])
+
 
 if __name__ == "__main__":
     unittest.main()
