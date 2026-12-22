@@ -5,15 +5,21 @@ import os
 import sys
 
 from reportlab.graphics import renderPDF
-from svglib.svglib import svg2rlg
+from svglib.svglib import SvgRenderer, load_svg_file
 
 PROVIDER = "svglib"
 
 
 def convert_pdf(inp, s, out_dir):
-    drawing = svg2rlg(inp)
-    if drawing is None:
+    root = load_svg_file(inp)
+    if root is None:
         raise ValueError("could not parse SVG file")
+    if root.get("viewBox"):
+        # svglib has nothing to take a percentage of, so "100%" becomes 100px; let the viewBox set the size
+        for name in ("width", "height"):
+            if root.get(name, "").strip().endswith("%"):
+                del root.attrib[name]
+    drawing = SvgRenderer(inp).render(root)
     out = os.path.join(out_dir, "vector.pdf")
     renderPDF.drawToFile(drawing, out)
     return {"document": {"path": out, "format": "pdf",
