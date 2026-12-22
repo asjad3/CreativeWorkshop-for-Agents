@@ -49,7 +49,13 @@ class CLI:
             return self._fail({"code": "cli.unknown-verb", "message": f"unknown command {verb!r}",
                                "fix": "use one of: search, describe, plan, run, inspect, add"})
         try:
-            return handler(*_parse(args, self.registry)) or 0
+            code = handler(*_parse(args, self.registry)) or 0
+            sys.stdout.flush()
+            return code
+        except BrokenPipeError:
+            # the reader (head, less) left early: send what is still buffered nowhere, so exit stays quiet
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+            return 1
         except Exception as exc:
             if hasattr(exc, "error"):
                 return self._fail(exc.error)
