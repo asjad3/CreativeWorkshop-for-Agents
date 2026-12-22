@@ -154,6 +154,20 @@ class TestMarkitdownAdapter(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "chart sheet"):
             self.convert(path, "csv", "Chart")
 
+    def test_names_the_encoding_of_a_csv_that_is_not_utf8(self):
+        path = os.path.join(self.tmp.name, "latin.csv")
+        with open(path, "wb") as f:
+            f.write("name\nJos\u00e9\n".encode("cp1252"))
+        with self.assertRaisesRegex(ValueError, "not UTF-8"):
+            self.convert(path, "json")
+
+    def test_reads_utf16_html_without_a_byte_order_mark(self):
+        path = os.path.join(self.tmp.name, "wide.html")
+        with open(path, "wb") as f:
+            f.write("<html><body><h1>Hello</h1></body></html>".encode("utf-16-le"))
+        with open(self.convert(path, "md"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "# Hello\n")
+
 
 if __name__ == "__main__":
     unittest.main()
