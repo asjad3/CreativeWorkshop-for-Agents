@@ -16,6 +16,8 @@ def _load_mesh(path):
         if not geoms:
             raise ValueError("3D scene contains no mesh geometry")
         loaded = trimesh.util.concatenate(geoms)
+    if len(loaded.faces) == 0:
+        raise ValueError("no faces found: the file is empty or holds only points")
     return loaded
 
 
