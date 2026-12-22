@@ -43,7 +43,26 @@ def _ffmpeg_version():
     return m.group(1) if m else "9.0"
 
 
+def _even_frame(args):
+    """H.264 in yuv420p needs an even width and height, so trim an odd last row or column."""
+    crop = "crop=trunc(iw/2)*2:trunc(ih/2)*2"
+    args = list(args)
+    if "-filter_complex" in args:
+        graph = args.index("-filter_complex") + 1
+        for i, arg in enumerate(args[:-1]):
+            if arg == "-map" and args[i + 1] in ("[v]", "[vout]"):
+                args[graph] += f";{args[i + 1]}{crop}[even]"
+                args[i + 1] = "[even]"
+    elif "-vf" in args:
+        args[args.index("-vf") + 1] += f",{crop}"
+    else:
+        args[-1:-1] = ["-vf", crop]
+    return args
+
+
 def _run(args, cwd=None):
+    if "libx264" in args:
+        args = _even_frame(args)
     cmd = [FFMPEG, "-hide_banner", "-y", "-nostdin"] + args
     proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=cwd)
     if proc.returncode != 0:
