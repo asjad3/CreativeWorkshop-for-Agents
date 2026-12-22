@@ -6,6 +6,7 @@ import unittest
 from unittest import mock
 
 import fitz
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
@@ -91,6 +92,22 @@ class TestRapidOcrAdapter(unittest.TestCase):
             })
         with fitz.open(result["outputs"]["document"]["path"]) as out:
             self.assertIn("你好世界", out[0].get_text())
+
+    def test_cmyk_and_16_bit_images_are_read(self):
+        with Image.open(self.img) as im:
+            cmyk = os.path.join(self.tmp.name, "cmyk.jpg")
+            im.convert("CMYK").save(cmyk)
+            grey = os.path.join(self.tmp.name, "grey16.png")
+            Image.fromarray(np.asarray(im.convert("L")).astype(np.uint16) * 257).save(grey)
+        for path in (cmyk, grey):
+            result = adapter.invoke({
+                "capability": "image.analyze.text@1",
+                "inputs": {"image": {"path": path}},
+                "settings": {"format": "txt"},
+                "output_dir": self.tmp.name,
+            })
+            with open(result["outputs"]["result"]["path"], encoding="utf-8") as f:
+                self.assertIn("HELLO", f.read().upper(), path)
 
 
 if __name__ == "__main__":
