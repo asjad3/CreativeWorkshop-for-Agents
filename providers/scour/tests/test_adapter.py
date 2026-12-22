@@ -66,6 +66,25 @@ class TestScourAdapter(unittest.TestCase):
         })
         self.assertEqual(r3["outputs"]["vector"]["props"]["viewBox"], "35 45 70 50")
 
+    def test_declared_encoding_is_honoured(self):
+        body = ('<svg xmlns="http://www.w3.org/2000/svg"><title>Caf\u00e9</title>'
+                '<rect width="5" height="5"/></svg>')
+        # A byte order mark wins over the declaration, so the last file is UTF-8.
+        for name, codec in (("ISO-8859-1", "latin-1"), ("UTF-16", "utf-16"), ("ISO-8859-1", "utf-8-sig")):
+            with open(self.svg, "wb") as f:
+                f.write(f'<?xml version="1.0" encoding="{name}"?>{body}'.encode(codec))
+            for op in ("optimize", "recolor", "crop-to-content"):
+                result = adapter.invoke({
+                    "capability": f"vector.svg.{op}@1",
+                    "inputs": {"vector": {"path": self.svg, "format": "svg"}},
+                    "settings": {},
+                    "output_dir": self.tmp.name,
+                })
+                with open(result["outputs"]["vector"]["path"], encoding="utf-8") as f:
+                    out = f.read()
+                self.assertIn("Caf\u00e9", out, (name, op))
+                self.assertNotIn(name, out, (name, op))
+
     def test_crop_covers_the_whole_arc(self):
         with open(self.svg, "w", encoding="utf-8") as f:
             f.write('<svg xmlns="http://www.w3.org/2000/svg"><path d="M10 50a40 40 0 1080 0a40 40 0 10-80 0z"/></svg>')
