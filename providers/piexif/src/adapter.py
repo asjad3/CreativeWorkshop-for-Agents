@@ -203,6 +203,11 @@ def _write_metadata(src, out_dir, s):
                 exif_dict = piexif.load(im.info.get("exif", b"")) if im.info.get("exif") else {"0th": {}, "Exif": {}, "GPS": {}, "1st": {}}
             except Exception:
                 exif_dict = {"0th": {}, "Exif": {}, "GPS": {}, "1st": {}}
+            if im.format == "TIFF":
+                # TIFF keeps its text tags in the file's own header, not in an EXIF block
+                for tag, value in im.tag_v2.items():
+                    if isinstance(value, str) and piexif.TAGS["0th"].get(tag, {}).get("type") == piexif.TYPES.Ascii:
+                        exif_dict["0th"][tag] = value.encode("latin-1")
             if author:
                 exif_dict["0th"][piexif.ImageIFD.Artist] = author.encode("utf-8")
             if copyright_str:
