@@ -50,6 +50,25 @@ class ImageHashTests(unittest.TestCase):
             hashes.append(res["phash"])
         self.assertNotEqual(hashes[0], hashes[1])
 
+    def test_16_bit_grayscale_hashes_like_its_8_bit_copy(self):
+        def hashes(image, **save):
+            path = os.path.join(self.tmp, "gray.png")
+            image.save(path, **save)
+            return self.call({"method": "invoke", "params": {
+                "capability": "image.analyze.perceptual-hash@1", "settings": {},
+                "inputs": {"image": {"path": path, "format": "png"}}, "output_dir": self.tmp,
+            }})[0]["result"]["outputs"]["hashes"]["props"]
+
+        gray = Image.linear_gradient("L").rotate(90)
+        deep = gray.convert("I").point(lambda value: value * 257).convert("I;16")
+        self.assertEqual(hashes(deep), hashes(gray))
+
+        # one 16-bit value marked transparent, against the same hole in 8-bit
+        keyed, holed = deep.copy(), gray.convert("LA")
+        keyed.paste(Image.new("I;16", (128, 256), 1), (0, 0))
+        holed.paste((0, 0), (0, 0, 128, 256))
+        self.assertEqual(hashes(keyed, transparency=1), hashes(holed))
+
     def test_invalid_wavelet_grid_lists_supported_sizes(self):
         res = self.call({"method": "invoke", "params": {
             "capability": "image.analyze.perceptual-hash@1", "settings": {"hash_size": 12},
