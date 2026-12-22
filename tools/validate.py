@@ -35,15 +35,37 @@ def load(path):
         return yaml.load(f, Loader=UniqueKeys)
 
 
+def unreadable():
+    """Files the checks below (and the composed system) could only crash on."""
+    found = []
+    for pattern, required in [((group, "*", "machine.yaml"), REQUIRED) for group in GROUPS] + [
+            (("spec", "capabilities", "**", "*.yaml"), ("capability", "version", "summary", "inputs", "outputs")),
+            (("spec", "media-types", "types.yaml"), ("types",))]:
+        for path in glob.glob(os.path.join(ROOT, *pattern), recursive=True):
+            name = os.path.relpath(path, ROOT)
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = yaml.safe_load(f)
+            except yaml.MarkedYAMLError as exc:
+                found.append(f"{name}: not valid YAML, {exc.problem} on line {exc.problem_mark.line + 1}")
+                continue
+            missing = [k for k in required if not isinstance(data, dict) or k not in data]
+            if missing:
+                found.append(f"{name}: missing {', '.join(missing)}")
+    return found
+
+
+problems = unreadable()
+if problems:
+    print("✗ " + "\n✗ ".join(problems))
+    sys.exit(1)
+
 # 1. machine manifests
 machines = {}
 for group in GROUPS:
     for path in glob.glob(os.path.join(ROOT, group, "*", "machine.yaml")):
         m, folder = load(path), os.path.dirname(path)
         machines[m.get("machine")] = folder
-        missing = [k for k in REQUIRED if k not in m]
-        if missing:
-            problems.append(f"{os.path.relpath(path, ROOT)}: missing {', '.join(missing)}")
         if m.get("machine") != os.path.basename(folder):
             problems.append(f"{os.path.relpath(path, ROOT)}: machine name must equal its folder name")
 
