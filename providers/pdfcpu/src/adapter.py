@@ -148,7 +148,11 @@ def watermark(inp, s, out_dir):
     cmd = "stamp" if s.get("on_top", True) else "watermark"
     out = os.path.join(out_dir, "document.pdf")
     _require_font_chars(text)
-    desc = f"op:{opacity:.2f}, scale:0.7 rel, rot:35"
+    # scale is a share of the page width: shrink it on wide pages so the slanted text stays on the page
+    info = _run(["info", "-j", "--", inp], out_dir)
+    sizes = json.loads(info[info.index("{"):])["infos"][0]["pageSizes"]
+    scale = min([0.7] + [size["height"] / size["width"] for size in sizes])
+    desc = f"op:{opacity:.2f}, scale:{scale:.2f} rel, rot:35"
     _run([cmd, "add", "--mode", "text", "--", text, desc, inp, out], out_dir)
     return _doc_out(out, out_dir)
 
