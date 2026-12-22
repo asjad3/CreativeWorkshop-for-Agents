@@ -424,6 +424,8 @@ def video_analyze_detect_scenes(inp, s, out_dir):
 
 
 def video_audio_extract(inp, s, out_dir):
+    if not _probe(inp)["has_audio"]:
+        raise ValueError("input video has no audio track")
     fmt = s.get("format", "wav")
     codec, lossy = AUDIO_CODECS[fmt]
     out = os.path.join(out_dir, f"audio.{fmt}")
