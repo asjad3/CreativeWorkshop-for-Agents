@@ -55,6 +55,19 @@ class FontToolsTests(unittest.TestCase):
             self.assertNotIn("fvar", static)
             self.assertEqual(static["OS/2"].usWeightClass, 700)
 
+    def test_static_instance_rejects_unusable_axes(self):
+        path = os.path.join(self.tmp, "variable.ttf")
+        with TTFont(FONT) as font:
+            builder = FontBuilder(font=font)
+            builder.setupFvar([("wdth", 50, 100, 150, "Width")], [])
+            builder.setupGvar({})
+            builder.save(path)
+        for axes, message in (("WDTH=80", "no axis WDTH"), ("wdth:80", "axis=value"), ("80", "axis=value")):
+            with self.subTest(axes=axes):
+                response = self.invoke("font.instance.static@1", path, {"axes": axes})
+                self.assertIn(message, response["error"]["message"])
+        self.assertIn("result", self.invoke("font.instance.static@1", path))
+
     def test_outline_conversion_keeps_names_metrics_and_features(self):
         path = os.path.join(self.tmp, "featured.ttf")
         with TTFont(FONT) as font:
