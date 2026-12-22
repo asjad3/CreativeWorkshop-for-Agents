@@ -51,7 +51,7 @@
     photo: "image", photos: "image", picture: "image", pictures: "image", pic: "image", img: "image",
     jpg: "jpeg", movie: "video", film: "video", footage: "video", mp4: "video", song: "audio music", sound: "audio",
     podcast: "audio speech", mp3: "audio", gif: "gif animation", logo: "logo vector trace", icon: "icon vector",
-    watermark: "watermark overlay", subtitle: "subtitles", translate: "transcribe", thumbnail: "thumbnail frames",
+    unlock: "decrypt password", watermark: "watermark overlay", subtitle: "subtitles", translate: "transcribe", thumbnail: "thumbnail frames",
   };
 
   function fold(text) {
