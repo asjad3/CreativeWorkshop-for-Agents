@@ -642,6 +642,8 @@ def video_timeline_cut_out(inp, s, out_dir):
     if end <= start:
         raise ValueError("end must be greater than start")
     info = _probe(inp)
+    if info["duration"] and start >= info["duration"]:
+        raise ValueError(f"start ({start}s) is past the end of the input ({info['duration']:.2f}s)")
     out = os.path.join(out_dir, "video.mp4")
     if info["has_audio"]:
         fc = (f"[0:v]trim=0:{start},setpts=PTS-STARTPTS[v0];"
