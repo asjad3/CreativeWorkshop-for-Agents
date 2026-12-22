@@ -1,6 +1,7 @@
 """resvg provider: speaks provider-protocol@1 for SVG rasterization, path normalization, and text outlining."""
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -9,6 +10,7 @@ import sys
 import resvg_py
 
 PROVIDER = "resvg"
+MAX_PIXELS = 32768 * 32768  # 4 GiB of RGBA
 
 
 def _png_size(data):
@@ -31,10 +33,31 @@ def _run_usvg(args):
         raise RuntimeError(f"usvg failed (exit {proc.returncode}): {msg[-400:]}")
 
 
+def _check_size(inp, width, height, zoom, out_dir):
+    """Refuse a render too large for memory: the system kills the process without a message."""
+    probe = os.path.join(out_dir, "probe.svg")
+    _run_usvg([inp, probe])  # resolves units and viewBox into a plain pixel size
+    with open(probe, encoding="utf-8") as f:
+        root = re.search(r'<svg width="([^"]+)" height="([^"]+)"', f.read(4096))
+    os.remove(probe)
+    w, h = float(root[1]), float(root[2])
+    if width and height:
+        w, h = width, height
+    elif width:
+        w, h = width, width * h / w
+    elif height:
+        w, h = height * w / h, height
+    else:
+        w, h = w * zoom, h * zoom
+    if w * h > MAX_PIXELS:
+        raise ValueError(f"output of {w:.0f}x{h:.0f} pixels is too large to render; lower zoom, width or height")
+
+
 def render_raster(inp, s, out_dir):
     width = int(s.get("width") or 0)
     height = int(s.get("height") or 0)
     zoom = float(s.get("zoom", 1.0))
+    _check_size(inp, width, height, zoom, out_dir)
 
     kwargs = {"svg_path": inp, "dpi": 96}  # without it, sizes in mm/in/pt are rejected
     if width > 0:
