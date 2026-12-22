@@ -5,7 +5,7 @@ import sys
 
 import numpy as np
 import onnxruntime as ort
-from PIL import Image, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 _SESSION = None
 _MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
@@ -95,7 +95,8 @@ def invoke(params):
             if feather > 0.0:
                 mask = mask.filter(ImageFilter.GaussianBlur(radius=feather))
             rgba = im.convert("RGBA")
-            rgba.putalpha(mask)
+            # Keep whatever was already transparent in the input
+            rgba.putalpha(ImageChops.darker(rgba.getchannel("A"), mask))
             if bgcolor:
                 bg = Image.new("RGBA", rgba.size, _parse_hex(bgcolor) + (255,))
                 out_img = Image.alpha_composite(bg, rgba).convert("RGB")
