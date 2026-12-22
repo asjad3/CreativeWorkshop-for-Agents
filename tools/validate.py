@@ -3,6 +3,7 @@
     .venv/bin/python tools/validate.py
 """
 import ast
+from functools import cache
 import glob
 import os
 import sys
@@ -20,6 +21,8 @@ problems = []
 
 class UniqueKeys(yaml.SafeLoader):
     def construct_mapping(self, node, deep=False):
+        if not isinstance(node, yaml.MappingNode):
+            return super().construct_mapping(node, deep)
         seen = set()
         for key, _ in node.value:
             if isinstance(key, yaml.ScalarNode) and key.tag != "tag:yaml.org,2002:merge":
@@ -30,10 +33,48 @@ class UniqueKeys(yaml.SafeLoader):
         return super().construct_mapping(node, deep)
 
 
+@cache
 def load(path):
     with open(path, encoding="utf-8") as f:
         return yaml.load(f, Loader=UniqueKeys)
 
+
+def check_headers():
+    """Read each file once and report malformed declarations before composing the system."""
+    files = [(path, REQUIRED) for group in GROUPS
+             for path in glob.glob(os.path.join(ROOT, group, "*", "machine.yaml"))]
+    contract = ("capability", "version", "summary", "inputs", "outputs")
+    files.extend((path, contract) for path in glob.glob(
+        os.path.join(ROOT, "spec", "capabilities", "**", "*.yaml"), recursive=True))
+    files.append((os.path.join(ROOT, "spec", "media-types", "types.yaml"), ("types",)))
+    for path, required in files:
+        name = os.path.relpath(path, ROOT)
+        try:
+            data = load(path)
+        except yaml.YAMLError as exc:
+            mark = getattr(exc, "problem_mark", None)
+            reason = f"{exc.problem} on line {mark.line + 1}" if mark else str(exc)
+            problems.append(f"{name}: not valid YAML, {reason}")
+            continue
+        except (OSError, UnicodeError) as exc:
+            problems.append(f"{name}: cannot read file, {exc}")
+            continue
+        missing = [k for k in required if not isinstance(data, dict) or data.get(k) is None]
+        if missing:
+            problems.append(f"{name}: missing {', '.join(missing)}")
+            continue
+        for key in required:
+            if key in ("inputs", "outputs", "types"):
+                if not isinstance(data[key], dict) or not all(isinstance(v, dict) for v in data[key].values()):
+                    problems.append(f"{name}: {key} must map names to declarations")
+            elif not isinstance(data[key], str) or not data[key].strip():
+                problems.append(f"{name}: {key} must be a non-empty string")
+
+
+check_headers()
+if problems:
+    print("✗ " + "\n✗ ".join(problems))
+    sys.exit(1)
 
 # 1. machine manifests
 machines = {}
@@ -41,9 +82,6 @@ for group in GROUPS:
     for path in glob.glob(os.path.join(ROOT, group, "*", "machine.yaml")):
         m, folder = load(path), os.path.dirname(path)
         machines[m.get("machine")] = folder
-        missing = [k for k in REQUIRED if k not in m]
-        if missing:
-            problems.append(f"{os.path.relpath(path, ROOT)}: missing {', '.join(missing)}")
         if m.get("machine") != os.path.basename(folder):
             problems.append(f"{os.path.relpath(path, ROOT)}: machine name must equal its folder name")
 
@@ -88,7 +126,6 @@ for path in glob.glob(os.path.join(ROOT, "spec", "capabilities", "**", "*.yaml")
                 or ("maximum" in rule and value > rule["maximum"])):
             problems.append(f"{c['capability']}: default {value!r} of {name} breaks its own type or limits")
 
-load(os.path.join(ROOT, "spec", "media-types", "types.yaml"))
 
 # 4. bindings point at real contracts with the right major version
 for path in glob.glob(os.path.join(ROOT, "providers", "*", "machine.yaml")):

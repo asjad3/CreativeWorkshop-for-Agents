@@ -13,11 +13,18 @@ PROVIDER = "scikit-image"
 
 def _load_rgb(path):
     arr = io.imread(path)
-    if arr.ndim == 3 and arr.shape[2] == 4 and arr.dtype == np.uint8:
+    alpha = None
+    if arr.ndim == 2 or (arr.ndim == 3 and arr.dtype == np.uint8):
         with Image.open(path) as im:
             if im.mode == "CMYK":  # four channels, but the last is black ink, not alpha
                 arr = np.asarray(im.convert("RGB"))
-    alpha = None
+            elif "transparency" in im.info:
+                if im.format == "PNG" and im.mode in ("L", "I;16"):
+                    # Pillow expands 2/4-bit gray pixels to bytes, but leaves the key unscaled.
+                    scale = {"L;2": 85, "L;4": 17}.get(im.png.im_rawmode, 1)
+                    alpha = arr != im.info["transparency"] * scale
+                else:
+                    arr = np.asarray(im.convert("RGBA"))
     if arr.ndim == 2:
         rgb = color.gray2rgb(arr)
     elif arr.shape[2] == 2:
@@ -125,9 +132,13 @@ def geometry_perspective(inp, s, out_dir):
 
 
 def analyze_compare(inp, s, out_dir):
-    rgb1, _ = _load_rgb(inp)
+    rgb1, alpha1 = _load_rgb(inp)
     ref_path = str(s.get("reference") or "").strip()
-    rgb2, _ = _load_rgb(ref_path) if ref_path else (rgb1, None)
+    rgb2, alpha2 = _load_rgb(ref_path) if ref_path else (rgb1, alpha1)
+    if any(a is not None and a.min() < 1 for a in (alpha1, alpha2)):
+        # compare what is visible: alpha itself, and colour weighted by it
+        rgb1, rgb2 = (np.dstack([c, np.ones(c.shape[:2])]) if a is None else np.dstack([c * a[..., None], a])
+                      for c, a in ((rgb1, alpha1), (rgb2, alpha2)))
     if rgb2.shape[:2] != rgb1.shape[:2]:
         rgb2 = transform.resize(rgb2, rgb1.shape[:2], anti_aliasing=True, preserve_range=True)
     mse = float(metrics.mean_squared_error(rgb1, rgb2))

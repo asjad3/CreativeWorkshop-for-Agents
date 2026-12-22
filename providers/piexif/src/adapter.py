@@ -220,6 +220,11 @@ def _write_metadata(src, out_dir, s):
                 # Pillow writes str tags as ASCII with "?" for the rest, so pass UTF-8 bytes
                 exif = Image.Exif()
                 exif.load(exif_bytes)
+                # Some TIFF text tags (e.g. PageName) are absent from the EXIF table.
+                if im.format == "TIFF":
+                    for tag, value in im.tag_v2.items():
+                        if isinstance(value, str) and tag not in exif:
+                            exif[tag] = value
                 for tag, value in list(exif.items()):
                     if isinstance(value, str):
                         exif[tag] = value.encode("latin-1")

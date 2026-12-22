@@ -160,6 +160,18 @@ class TestPiexifAdapter(unittest.TestCase):
             meta2 = json.load(f)
         self.assertNotIn("exif", meta2["tags"])
 
+    def test_tiff_write_keeps_existing_text_tags(self):
+        src = os.path.join(self.tmp.name, "owned.tif")
+        Image.new("RGB", (8, 8)).save(src, tiffinfo={ExifTags.Base.Artist: "José".encode("utf-8"),
+                                                     ExifTags.Base.Copyright: "(c) Alice",
+                                                     ExifTags.Base.PageName: "Cover"})
+        tagged, _, _ = adapter._write_metadata(src, self.tmp.name, {"title": "Scan"})
+        with Image.open(tagged) as out:
+            self.assertEqual(out.tag_v2[ExifTags.Base.PageName], "Cover")
+        tags = adapter._read_metadata(tagged)["tags"]["exif"]
+        self.assertEqual((tags["0th.DocumentName"], tags["0th.Artist"], tags["0th.Copyright"]),
+                         ("Scan", "José", "(c) Alice"))
+
     def test_tiff_text_keeps_non_ascii_characters(self):
         src = os.path.join(self.tmp.name, "scan.tif")
         Image.new("RGB", (8, 8)).save(src)

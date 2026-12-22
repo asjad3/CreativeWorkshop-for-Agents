@@ -517,6 +517,32 @@ class Credit(unittest.TestCase):
         self.assertIn("isn't credited yet", result.stdout)
 
 
+class UnreadableFiles(unittest.TestCase):
+    def test_validate_names_the_broken_file_instead_of_crashing(self):
+        contract = os.path.join("spec", "capabilities", "image", "adjust", "invert.yaml")
+        manifest = os.path.join("providers", "pillow", "machine.yaml")
+        types = os.path.join("spec", "media-types", "types.yaml")
+        with validation_checkout() as root:
+            for name, text, message in ((contract, b"", "missing capability"),
+                                        (contract, b"a: [1\n", "not valid YAML"),
+                                        (manifest, b"kind: provider\n", "missing machine"),
+                                        (manifest, b"machine:\n", "missing machine"),
+                                        (types, b"types: \x00", "not valid YAML"),
+                                        (types, b"types: \xff", "cannot read file"),
+                                        (types, b"types: [Image]", "types must map")):
+                with self.subTest(name=name, content=text):
+                    path = os.path.join(root, name)
+                    with open(path, "rb") as f:
+                        original = f.read()
+                    with open(path, "wb") as f:
+                        f.write(text)
+                    result = validate(root)
+                    with open(path, "wb") as f:
+                        f.write(original)
+                    self.assertEqual((result.returncode, result.stderr), (1, ""))
+                    self.assertIn(f"{os.path.normpath(name)}: {message}", result.stdout)
+
+
 class Defaults(unittest.TestCase):
     def test_validate_rejects_a_default_outside_the_settings_own_rules(self):
         with validation_checkout() as root:

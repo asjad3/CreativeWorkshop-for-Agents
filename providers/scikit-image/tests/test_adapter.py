@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 ADAPTER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "adapter.py")
@@ -60,6 +60,46 @@ class ScikitImageTests(unittest.TestCase):
             red, green, blue = im.getpixel((16, 16))
         self.assertGreater(red, 150)
         self.assertLess(max(green, blue), 90)
+
+    def test_compare_sees_the_shape_of_transparent_logos(self):
+        def logo(name, shape, hidden=0):
+            image = Image.new("RGBA", (32, 32), (hidden, hidden, hidden, 0))
+            getattr(ImageDraw.Draw(image), shape)((4, 4, 27, 27), fill=(0, 0, 0, 255))
+            path = os.path.join(self.tmp, f"{name}.png")
+            image.save(path)
+            return path
+
+        def identical(a, b):
+            out = self.invoke("image.analyze.compare@1", {"reference": b}, a)
+            return out["result"]["outputs"]["report"]["props"]["identical"]
+
+        square = logo("square", "rectangle")
+        self.assertFalse(identical(square, logo("circle", "ellipse")))
+        self.assertTrue(identical(square, logo("hidden", "rectangle", hidden=255)))
+
+        def palette(name, shape):
+            image = Image.new("P", (32, 32))
+            image.putpalette([0] * 6)
+            getattr(ImageDraw.Draw(image), shape)((4, 4, 27, 27), fill=1)
+            path = os.path.join(self.tmp, f"{name}.png")
+            image.save(path, transparency=0)
+            return path
+
+        self.assertFalse(identical(palette("p-square", "rectangle"), palette("p-circle", "ellipse")))
+
+    def test_compare_preserves_png_transparent_colors(self):
+        plain = os.path.join(self.tmp, "plain.png")
+        clear = os.path.join(self.tmp, "clear.png")
+        cases = [("RGB", 8, (3, 5, 7), (3, 5, 7)), ("1", 1, 255, 1),
+                 ("L", 2, 85, 1), ("L", 4, 17, 1), ("L", 8, 1, 1),
+                 ("I;16", 16, 32768, 32768)]
+        for mode, bits, color, key in cases:
+            with self.subTest(mode=mode, bits=bits):
+                image = Image.new(mode, (16, 16), color)
+                image.save(plain, bits=bits)
+                image.save(clear, bits=bits, transparency=key)
+                out = self.invoke("image.analyze.compare@1", {"reference": clear}, plain)
+                self.assertFalse(out["result"]["outputs"]["report"]["props"]["identical"])
 
     def test_flat_image_reports_finite_blur_score(self):
         path = os.path.join(self.tmp, "flat.png")
