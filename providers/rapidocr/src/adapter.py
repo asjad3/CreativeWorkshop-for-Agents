@@ -18,6 +18,16 @@ def _engine():
     return _OCR
 
 
+def _load(path):
+    """The engine reads CMYK as RGBA and clips 16-bit grey to white, so hand it those as 8-bit."""
+    with Image.open(path) as im:
+        if im.mode == "CMYK":
+            return im.convert("RGB")
+        if im.mode.startswith("I;16"):
+            return Image.fromarray((np.asarray(im) >> 8).astype(np.uint8))
+    return path
+
+
 def _run_ocr(image_input, min_confidence):
     result, _ = _engine()(image_input)
     items = []
@@ -41,7 +51,7 @@ def invoke(params):
         src = params["inputs"]["image"]["path"]
         fmt = str(s.get("format", "json")).lower()
         min_conf = float(s.get("min_confidence", 0.2))
-        items = _run_ocr(src, min_conf)
+        items = _run_ocr(_load(src), min_conf)
         full_text = "\n".join(item["text"] for item in items)
         if fmt == "txt":
             out = os.path.join(out_dir, "ocr.txt")
