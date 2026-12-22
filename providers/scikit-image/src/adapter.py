@@ -144,9 +144,9 @@ def analyze_compare(inp, s, out_dir):
     mse = float(metrics.mean_squared_error(rgb1, rgb2))
     psnr = float(metrics.peak_signal_noise_ratio(rgb1, rgb2, data_range=1.0)) if mse > 0 else 100.0
     win = min(7, rgb1.shape[0], rgb1.shape[1])
-    if win % 2 == 0:
-        win = max(3, win - 1)
-    ssim = float(metrics.structural_similarity(rgb1, rgb2, data_range=1.0, channel_axis=-1, win_size=win))
+    win -= 1 - win % 2  # odd, and no larger than the image
+    ssim = float(metrics.structural_similarity(rgb1, rgb2, data_range=1.0, channel_axis=-1, win_size=win,
+                                               use_sample_covariance=win > 1))  # one pixel has no sample variance
     report = {
         "ssim": round(ssim, 6),
         "psnr_db": round(psnr, 4),
