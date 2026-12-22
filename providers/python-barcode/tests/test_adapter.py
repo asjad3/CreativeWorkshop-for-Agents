@@ -82,6 +82,10 @@ class BarcodeTests(unittest.TestCase):
         }})[0]["result"]["outputs"]["vector"]
         self.assertEqual(vec["props"]["code"], "ABC123")
 
+    def test_byte_order_mark_is_ignored(self):
+        vec = self.invoke("\ufeffSKU-12345\n")["result"]["outputs"]["vector"]
+        self.assertEqual(vec["props"]["code"], "SKU-12345")
+
 
 if __name__ == "__main__":
     unittest.main()
