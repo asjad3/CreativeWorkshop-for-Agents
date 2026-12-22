@@ -105,6 +105,18 @@ class ColourScienceTests(unittest.TestCase):
         middle = [line for line in lines if line[0][0].isdigit()][13]
         self.assertEqual([float(v) for v in middle], [0.5, 0.5, 0.5])
 
+    def test_names_formats_that_can_hold_the_lut(self):
+        for size_line, fmt in (("LUT_1D_SIZE 2\n0 0 0\n1 1 1\n", "spi3d"),
+                               ("LUT_3D_SIZE 2\n" + "0 0 0\n" * 8, "spi1d")):
+            path = os.path.join(self.tmp, "in.cube")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(size_line)
+            response = self.call({"method": "invoke", "params": {
+                "capability": "color.lut.convert@1", "settings": {"format": fmt},
+                "inputs": {"lut": {"path": path, "format": "cube"}}, "output_dir": self.tmp,
+            }})[0]
+            self.assertIn("choose cube or csp", response["error"]["message"])
+
 
 if __name__ == "__main__":
     unittest.main()
