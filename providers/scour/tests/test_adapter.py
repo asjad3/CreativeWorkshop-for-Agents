@@ -66,6 +66,36 @@ class TestScourAdapter(unittest.TestCase):
         })
         self.assertEqual(r3["outputs"]["vector"]["props"]["viewBox"], "35 45 70 50")
 
+    def test_declared_encoding_is_honoured(self):
+        body = ('<svg xmlns="http://www.w3.org/2000/svg"><title>Caf\u00e9\\new</title>'
+                '<rect width="5" height="5"/></svg>')
+        for name, codec in (
+            ("ISO-8859-1", "latin-1"), ("windows-1252", "cp1252"),
+            ("UTF-16", "utf-16"), ("UTF-16LE", "utf-16-le"), ("UTF-16BE", "utf-16-be"),
+            # The byte order mark wins over an incorrect declaration.
+            ("ISO-8859-1", "utf-8-sig"), ("ISO-8859-1", "utf-16"),
+            # Python transforms are not XML character encodings.
+            ("unicode_escape", "utf-8"), ("base64", "utf-8"),
+        ):
+            gap = " " * 220 if codec == "cp1252" else " "
+            data = f'<?xml version="1.0"{gap}encoding="{name}"?>{body}'.encode(codec)
+            with open(self.svg, "wb") as f:
+                f.write(data)
+            for op in ("optimize", "recolor", "crop-to-content"):
+                with self.subTest(name=name, codec=codec, op=op):
+                    result = adapter.invoke({
+                        "capability": f"vector.svg.{op}@1",
+                        "inputs": {"vector": {"path": self.svg, "format": "svg"}},
+                        "settings": {},
+                        "output_dir": self.tmp.name,
+                    })["outputs"]["vector"]
+                    with open(result["path"], encoding="utf-8") as f:
+                        out = f.read()
+                    self.assertIn("Caf\u00e9\\new", out)
+                    self.assertNotIn(name, out)
+                    if op == "optimize":
+                        self.assertEqual(result["props"]["bytes_in"], len(data))
+
     def test_crop_covers_the_whole_arc(self):
         with open(self.svg, "w", encoding="utf-8") as f:
             f.write('<svg xmlns="http://www.w3.org/2000/svg"><path d="M10 50a40 40 0 1080 0a40 40 0 10-80 0z"/></svg>')

@@ -36,14 +36,24 @@ def _png_size(path):
 def _run_compress(inp, args, out_dir):
     stage = os.path.join(out_dir, "_stage")
     os.makedirs(stage, exist_ok=True)
-    proc = subprocess.run([_bin()] + args + ["-o", stage, inp],
+    proc = subprocess.run([_bin(), "--json"] + args + ["-o", stage, inp],
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         msg = (proc.stderr or proc.stdout).strip()
+        if "Unable to compute the base path for the files." in msg:
+            if os.path.getsize(inp) == 0:
+                raise RuntimeError("input file is empty (0 bytes)")
+            raise RuntimeError("could not read the input image. Check for damage or try a PNG or JPEG file.")
         raise RuntimeError(f"caesiumclt failed (exit {proc.returncode}): {msg[-400:]}")
+    # A decoder error can still exit zero. Only skipped files can safely reuse the input.
+    report = json.loads(proc.stdout)
+    for item in report["files"]:
+        if item["status"] == "error":
+            raise RuntimeError(f"caesiumclt failed: {item['message']}")
     files = [os.path.join(stage, f) for f in sorted(os.listdir(stage)) if os.path.isfile(os.path.join(stage, f))]
     if not files:
-        # When input is already optimal, copy input cleanly into output_dir.
+        if not report["summary"]["skipped"]:
+            raise RuntimeError("caesiumclt produced no output image")
         ext = os.path.splitext(inp)[1].lower().lstrip(".") or "png"
         out = os.path.join(out_dir, f"compressed.{ext}")
         shutil.copyfile(inp, out)

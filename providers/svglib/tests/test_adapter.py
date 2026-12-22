@@ -1,4 +1,5 @@
 """Provider tests for svglib adapter."""
+from io import BytesIO
 import json
 import os
 import shutil
@@ -10,6 +11,9 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 ADAPTER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "adapter.py")
 SVG = os.path.join(ROOT, "conformance", "fixtures", "vector", "mark.svg")
+
+sys.path.insert(0, os.path.dirname(ADAPTER))
+import adapter  # noqa: E402
 
 
 class SvglibTests(unittest.TestCase):
@@ -34,6 +38,47 @@ class SvglibTests(unittest.TestCase):
         with open(doc["path"], "rb") as f:
             self.assertTrue(f.read(5).startswith(b"%PDF-"))
         self.assertGreater(doc["props"]["bytes"], 100)
+
+    def convert_text(self, svg):
+        path = os.path.join(self.tmp, "in.svg")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(svg)
+        return self.call({"method": "invoke", "params": {
+            "capability": "vector.convert.pdf@1", "settings": {},
+            "inputs": {"vector": {"path": path, "format": "svg"}}, "output_dir": self.tmp,
+        }})[0]
+
+    def test_sizes_unsized_svg_to_its_content(self):
+        rect = '<rect x="10" y="10" width="200" height="100"/>'
+        for attrs, size in (("", (210, 110)), ('width="200"', (150, 82.5)), ('height="100"', (157.5, 75))):
+            doc = self.convert_text(f'<svg xmlns="http://www.w3.org/2000/svg" {attrs}>{rect}</svg>')
+            props = doc["result"]["outputs"]["document"]["props"]
+            self.assertEqual((props["width"], props["height"]), size, attrs)
+
+    def test_keeps_negative_coordinates_on_the_page(self):
+        # Check the artwork's position too. A correctly sized page can still be blank.
+        for attrs, shape, size, bounds in (
+            ("", '<circle r="25"/>', (50, 50), (0, 0, 50, 50)),
+            ("", '<rect width="20" height="40" transform="rotate(90)"/>', (40, 20), (0, 0, 40, 20)),
+            ('width="120"', '<rect x="20" y="-30" width="60" height="80"/>', (90, 60), (15, 0, 60, 60)),
+            ('height="200"', '<rect x="-20" y="30" width="60" height="80"/>', (45, 150), (0, 67.5, 45, 127.5)),
+        ):
+            with self.subTest(attrs=attrs, shape=shape):
+                svg = f'<svg xmlns="http://www.w3.org/2000/svg" {attrs}>{shape}</svg>'
+                drawing = adapter.svg2rlg(BytesIO(svg.encode()))
+                adapter._size_to_content(drawing)
+                self.assertEqual((round(drawing.width, 2), round(drawing.height, 2)), size)
+                self.assertEqual(tuple(round(n, 2) for n in drawing.getBounds()), bounds)
+
+    def test_includes_stroke_width_before_scaling(self):
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg"><g transform="scale(2)">'
+               '<line x1="50" stroke="black" stroke-linecap="round" stroke-width="4"/></g></svg>')
+        doc = self.convert_text(svg)["result"]["outputs"]["document"]
+        self.assertEqual((doc["props"]["width"], doc["props"]["height"]), (108, 8))
+
+    def test_rejects_unsized_svg_with_nothing_to_size_from(self):
+        response = self.convert_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+        self.assertIn("no size", response["error"]["message"])
 
 
 if __name__ == "__main__":

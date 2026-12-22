@@ -21,8 +21,8 @@ def _parse_pages(spec, total):
             raise ValueError("empty page in selection")
         if "-" in part:
             a, b = part.split("-", 1)
-            lo, hi = int(a), int(b)
-            if lo < 1 or hi > total or lo > hi:
+            lo, hi = int(a or 1), int(b or total)
+            if not (a or b) or lo < 1 or hi > total or lo > hi:
                 raise ValueError(f"page range {part!r} out of bounds for {total}-page PDF")
             picked.extend(range(lo, hi + 1))
         else:

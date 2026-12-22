@@ -24,6 +24,9 @@ ROTATED_JPEG = (
     "srO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD5/ooooA//2Q=="
 )
 
+sys.path.insert(0, os.path.dirname(ADAPTER))
+import adapter  # noqa: E402
+
 
 class CaesiumTests(unittest.TestCase):
     def setUp(self):
@@ -60,6 +63,38 @@ class CaesiumTests(unittest.TestCase):
         }})[0]["result"]["outputs"]["image"]
         self.assertEqual(gif["format"], "gif")
         self.assertTrue(os.path.isfile(gif["path"]))
+
+    def test_unreadable_input_is_named(self):
+        with open(IMG, "rb") as f:
+            truncated_png = f.read(100)
+        for name, data, expected in (("empty.png", b"", "input file is empty"),
+                                     ("photo.bmp", b"BM" + bytes(56), "could not read the input image"),
+                                     ("truncated.png", truncated_png, "Error compressing file")):
+            with self.subTest(name=name):
+                src = os.path.join(self.tmp, name)
+                with open(src, "wb") as f:
+                    f.write(data)
+                response = self.call({"method": "invoke", "params": {
+                    "capability": "image.compress.lossy@1", "inputs": {"image": {"path": src}},
+                    "output_dir": tempfile.mkdtemp(dir=self.tmp),
+                }})[0]
+                self.assertIn(expected, response["error"]["message"])
+
+    def test_skipped_compression_keeps_the_original_image(self):
+        # Require more savings than the input size so the CLI explicitly skips this image.
+        out = adapter._run_compress(IMG, ["-q", "78", "--min-savings", "1MB"], self.tmp)["image"]
+        with open(IMG, "rb") as src, open(out["path"], "rb") as saved:
+            self.assertEqual(src.read(), saved.read())
+
+    def test_bad_quality_is_not_reported_as_an_input_error(self):
+        src = os.path.join(self.tmp, "empty.png")
+        with open(src, "wb"):
+            pass
+        response = self.call({"method": "invoke", "params": {
+            "capability": "image.compress.lossy@1", "settings": {"quality": 101},
+            "inputs": {"image": {"path": src}}, "output_dir": self.tmp,
+        }})[0]
+        self.assertIn("--quality", response["error"]["message"])
 
     def test_stripped_output_keeps_exif_orientation(self):
         # 1x1 JPEG tagged "rotate 90" (EXIF orientation 6), the way phones save portraits.

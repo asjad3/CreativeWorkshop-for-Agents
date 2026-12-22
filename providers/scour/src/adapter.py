@@ -1,4 +1,5 @@
 """scour provider: SVG minification, recoloring, and tight viewBox cropping."""
+import codecs
 import json
 import math
 import os
@@ -285,13 +286,36 @@ def _properties(svg_text):
             "elements": elements, "colors": len(colors), "source_format": "svg"}
 
 
+def _svg_encoding(data):
+    """Use the byte order mark or XML signature before consulting the declaration."""
+    if data.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+        return "utf-32"
+    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return "utf-16"
+    if data.startswith(b"<\0"):
+        return "utf-16-le"
+    if data.startswith(b"\0<"):
+        return "utf-16-be"
+    declared = re.match(rb"<\?xml\s[^>]*?\bencoding\s*=\s*[\"']([\w.-]+)[\"']", data)
+    if declared:
+        try:
+            name = codecs.lookup(declared.group(1).decode("ascii")).name
+        except LookupError:
+            return "utf-8"
+        # Only accept character sets here. Python also registers transforms such as unicode_escape.
+        if name.startswith(("iso8859-", "cp", "mac-", "koi8-", "shift_jis", "euc_", "big5", "gb")):
+            return name
+    return "utf-8-sig"
+
+
 def invoke(params):
     cap = params["capability"]
     src = params["inputs"]["vector"]["path"]
     s = params.get("settings") or {}
     out_dir = params["output_dir"]
-    with open(src, encoding="utf-8", errors="replace") as f:
-        svg_text = f.read()
+    with open(src, "rb") as f:
+        data = f.read()
+    svg_text = data.decode(_svg_encoding(data), errors="replace")
 
     if cap == "vector.analyze.properties@1":
         props = _properties(svg_text)
@@ -315,7 +339,7 @@ def invoke(params):
         with open(out, "w", encoding="utf-8", newline="\n") as f:
             f.write(optimized)
         return {"outputs": {"vector": {"path": out, "format": "svg",
-                                       "props": {"bytes_in": len(svg_text.encode("utf-8")),
+                                       "props": {"bytes_in": len(data),
                                                  "bytes_out": os.path.getsize(out)}}}}
 
     if cap == "vector.svg.recolor@1":
