@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ADAPTER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "adapter.py")
 
@@ -44,6 +45,16 @@ class TypstTests(unittest.TestCase):
         }})[0]["result"]["outputs"]["document"]
         with open(pdf2["path"], "rb") as f:
             self.assertTrue(f.read(5).startswith(b"%PDF-"))
+
+    def test_template_values_keep_their_json_spelling(self):
+        with open(self.data, "w", encoding="utf-8") as f:
+            json.dump({"paid": True, "void": False, "notes": None, "qty": 0, "who": "Ann"}, f)
+        sys.path.insert(0, os.path.dirname(ADAPTER))
+        import adapter
+        with mock.patch.object(adapter.typst, "compile", return_value=b"%PDF-") as compile_pdf:
+            adapter.from_template(self.data, {}, self.tmp)
+        values = list(compile_pdf.call_args.kwargs["sys_inputs"].values())[1:]
+        self.assertEqual(values, ["paid", "true", "void", "false", "notes", "", "qty", "0", "who", "Ann"])
 
 
 if __name__ == "__main__":
