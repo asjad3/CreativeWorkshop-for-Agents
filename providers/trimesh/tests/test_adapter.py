@@ -94,6 +94,13 @@ class TrimeshTests(unittest.TestCase):
         meas2 = self.invoke("3d.analyze.measure@1", mesh_path=tx["path"])["result"]["outputs"]["measurements"]
         self.assertAlmostEqual(meas2["props"]["volume"], 8.0, places=2)
 
+    def test_rejects_a_file_with_no_faces(self):
+        path = os.path.join(self.tmp, "points.obj")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("v 0 0 0\nv 1 0 0\nv 0 1 0\n")
+        for cap in ("3d.format.convert@1", "3d.analyze.inspect@1"):
+            self.assertIn("no faces", self.invoke(cap, mesh_path=path)["error"]["message"])
+
 
 if __name__ == "__main__":
     unittest.main()
