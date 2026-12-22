@@ -531,6 +531,19 @@ class Credit(unittest.TestCase):
         self.assertIn("isn't credited yet", result.stdout)
 
 
+class PortTypes(unittest.TestCase):
+    def test_a_misspelled_port_type_fails_validation(self):
+        with validation_checkout() as root:
+            path = os.path.join(root, "spec", "capabilities", "image", "composite", "border.yaml")
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text.replace("type: Image", "type: Imge", 1))
+            result = validate(root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("input image has unknown type 'Imge'", result.stdout)
+
+
 class UnreadableFiles(unittest.TestCase):
     def test_validate_names_the_broken_file_instead_of_crashing(self):
         contract = os.path.join("spec", "capabilities", "image", "adjust", "invert.yaml")
