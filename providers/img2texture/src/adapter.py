@@ -4,18 +4,39 @@ import json
 import os
 import sys
 
-from PIL import Image
+from PIL import Image, ImageOps
 from img2texture import image_to_seamless
 
 PROVIDER = "img2texture"
+
+
+def _to_8bit(image):
+    """Scale 16-bit grays to 8-bit; Pillow's own convert() clips them to white."""
+    if not image.mode.startswith("I;16"):
+        return image
+    samples = image.convert("I")
+    transparent = samples.info.pop("transparency", None)
+    image = samples.point(lambda value: (value + 128) / 257).convert("L")
+    if transparent is not None:
+        alpha = [255] * 65536
+        alpha[transparent] = 0
+        image.putalpha(samples.point(alpha, "L"))
+    return image
 
 
 def make_tileable(inp, s, out_dir):
     overlap = float(s.get("overlap", 0.2))
     with Image.open(inp) as im:
         im.load()
-        src = im.convert("RGB")
-    result = image_to_seamless(src, overlap=overlap)
+        src = _to_8bit(ImageOps.exif_transpose(im))
+    if src.has_transparency_data:
+        # the library returns RGB only, so blend premultiplied colour and alpha separately
+        pre = src.convert("RGBA").convert("RGBa")
+        color = image_to_seamless(Image.merge("RGB", pre.split()[:3]), overlap=overlap)
+        alpha = image_to_seamless(pre.split()[3].convert("RGB"), overlap=overlap).getchannel(0)
+        result = Image.merge("RGBa", (*color.split(), alpha)).convert("RGBA")
+    else:
+        result = image_to_seamless(src.convert("RGB"), overlap=overlap)
     out = os.path.join(out_dir, "tileable.png")
     result.save(out, "PNG")
     return {"image": {"path": out, "format": "png",
