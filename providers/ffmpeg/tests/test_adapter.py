@@ -593,6 +593,20 @@ class FFmpegAdapterTests(unittest.TestCase):
 
         self.assertEqual(picture_hash(video["path"]), picture_hash(clip))
 
+    def test_odd_sized_video_re_encodes_to_h264(self):
+        clip = os.path.join(self.tmp, "odd.webm")
+        subprocess.run([
+            FFMPEG, "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=161x121:rate=15:duration=1",
+            "-f", "lavfi", "-i", "sine=duration=1", "-c:v", "libvpx-vp9", "-c:a", "libopus", clip,
+        ], check=True, capture_output=True)
+
+        for cap, settings in (("video.format.convert@1", {}), ("video.color.adjust@1", {}),
+                              ("video.timeline.cut-out@1", {"start": 0.2, "end": 0.4})):
+            res = self.invoke(cap, "video", clip, settings)
+            self.assertIn("result", res, cap)
+            props = res["result"]["outputs"]["video"]["props"]
+            self.assertEqual((props["width"], props["height"]), (160, 120), cap)
+
 
 if __name__ == "__main__":
     unittest.main()
