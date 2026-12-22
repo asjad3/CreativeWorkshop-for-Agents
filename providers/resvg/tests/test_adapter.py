@@ -45,6 +45,16 @@ class ResvgTests(unittest.TestCase):
         }})[0]["result"]["outputs"]["image"]
         self.assertEqual((res["props"]["width"], res["props"]["height"]), (96, 96))
 
+    def test_oversized_render_is_refused_with_a_message(self):
+        svg = os.path.join(self.tmp, "big.svg")
+        with open(svg, "w", encoding="utf-8") as f:
+            f.write('<svg xmlns="http://www.w3.org/2000/svg" width="8192" height="8192"><rect width="1" height="1"/></svg>')
+        res = self.call({"method": "invoke", "params": {
+            "capability": "vector.render.raster@1", "settings": {"zoom": 16},
+            "inputs": {"vector": {"path": svg}}, "output_dir": self.tmp,
+        }})[0]
+        self.assertIn("131072x131072", res["error"]["message"])
+
 
 if __name__ == "__main__":
     unittest.main()
