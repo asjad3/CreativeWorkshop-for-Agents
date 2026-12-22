@@ -139,7 +139,7 @@ def invoke(params):
 
         if to == "json":
             out = os.path.join(out_dir, "converted.json")
-            if rows is not None and len(rows) >= 2:
+            if rows:
                 headers = [str(h) if h is not None else f"col_{i}" for i, h in enumerate(rows[0])]
                 if len(set(headers)) != len(headers) or any(len(r) > len(headers) for r in rows[1:]):
                     raise ValueError("JSON export requires a unique column name for every column")
