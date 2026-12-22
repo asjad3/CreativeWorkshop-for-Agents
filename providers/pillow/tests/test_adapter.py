@@ -206,6 +206,13 @@ class Adapter(unittest.TestCase):
                 image = _open_copy(res["result"]["outputs"]["image"]["path"])
                 self.assertEqual(image.getpixel((1, 1)), pixel)
 
+    def test_rounded_border_rounds_the_outer_corners(self):
+        path = self.png("square.png", Image.new("RGB", (40, 40), (10, 20, 30)))
+        res = self.invoke("image.composite.border@1", {"width": 8, "radius": 16, "color": "#ffffff"}, path)
+        image = _open_copy(res["result"]["outputs"]["image"]["path"]).convert("RGBA")
+        self.assertEqual(image.getpixel((0, 0))[3], 0)
+        self.assertEqual(image.getpixel((28, 0)), (255, 255, 255, 255))
+
     def test_crop_by_box_keeps_only_that_rectangle(self):
         out = self.invoke("image.geometry.crop@1", {"box": "4, 2, 10, 6", "aspect": 1, "gravity": "center"})
         image = _open_copy(out["result"]["outputs"]["image"]["path"])
