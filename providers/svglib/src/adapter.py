@@ -10,10 +10,25 @@ from svglib.svglib import svg2rlg
 PROVIDER = "svglib"
 
 
+def _size_to_content(drawing):
+    """svglib leaves a missing width or height at 0: extend it to the right or bottom edge of the artwork."""
+    bounds = drawing.getBounds()
+    width = drawing.width or (bounds[2] if bounds else 0)
+    height = drawing.height or (-bounds[1] if bounds else 0)  # y points down from 0, so it is negative here
+    if width <= 0 or height <= 0:
+        raise ValueError("SVG has no size and nothing visible to size the page from; add width and height or a viewBox")
+    if not drawing.height:
+        root = drawing.contents[0]
+        root.transform = (*root.transform[:5], root.transform[5] + height)
+    drawing.width, drawing.height = width, height
+
+
 def convert_pdf(inp, s, out_dir):
     drawing = svg2rlg(inp)
     if drawing is None:
         raise ValueError("could not parse SVG file")
+    if not (drawing.width and drawing.height):
+        _size_to_content(drawing)
     out = os.path.join(out_dir, "vector.pdf")
     renderPDF.drawToFile(drawing, out)
     return {"document": {"path": out, "format": "pdf",
